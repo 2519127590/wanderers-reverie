@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>幻境行记 · 天气与氛围特效独立测试台</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B111E'/%3E%3Ccircle cx='32' cy='32' r='14' fill='none' stroke='%23E6C98B' stroke-width='3'/%3E%3C/svg%3E">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #0B111E; color: #F7F5EE;
+      font-family: "Microsoft YaHei UI", "Microsoft YaHei", "Segoe UI", sans-serif;
+      user-select: none;
+    }
+    #stage { display: block; width: 100vw; height: 100vh; }
+    .panel {
+      position: fixed; top: 16px; right: 16px; width: 326px;
+      padding: 14px 16px; border-radius: 12px;
+      background: rgba(11, 16, 28, 0.72);
+      border: 1px solid rgba(255, 248, 232, 0.18);
+      backdrop-filter: blur(14px);
+      font-size: 12px; line-height: 1.5;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.36);
+      transition: opacity 0.25s ease;
+    }
+    .panel.hidden { opacity: 0; pointer-events: none; }
+    .head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 10px; padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 248, 232, 0.14);
+    }
+    .title {
+      font-family: "STZhongsong", "STSong", "Noto Serif SC", Georgia, serif;
+      font-size: 15px; letter-spacing: 0.12em; color: #E6C98B;
+    }
+    .badge { font-size: 11px; color: rgba(242, 239, 230, 0.65); }
+    .group { margin-bottom: 10px; }
+    .label {
+      display: flex; justify-content: space-between;
+      font-size: 11px; color: rgba(242, 239, 230, 0.72);
+      margin-bottom: 5px;
+    }
+    .btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+    .btns.c4 { grid-template-columns: repeat(4, 1fr); }
+    .btns.c2 { grid-template-columns: repeat(2, 1fr); }
+    button {
+      cursor: pointer; border: 1px solid rgba(255, 248, 232, 0.16);
+      background: rgba(255, 255, 255, 0.06); color: #F7F5EE;
+      border-radius: 6px; padding: 5px 6px; font-size: 11.5px;
+      transition: background 0.16s ease, border-color 0.16s ease;
+    }
+    button:hover { background: rgba(255, 255, 255, 0.14); }
+    button.active {
+      background: rgba(230, 201, 139, 0.24);
+      border-color: #E6C98B; color: #FFF7E0;
+    }
+    input[type="range"] { width: 100%; accent-color: #E6C98B; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .chk { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font-size: 11.5px; }
+    .stats {
+      margin-top: 8px; padding-top: 8px;
+      border-top: 1px solid rgba(255, 248, 232, 0.14);
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 11px; color: rgba(236, 240, 248, 0.85);
+      white-space: pre-line;
+    }
+    .hint {
+      position: fixed; left: 18px; bottom: 16px;
+      padding: 6px 12px; border-radius: 999px;
+      background: rgba(11, 16, 28, 0.48);
+      border: 1px solid rgba(255, 248, 232, 0.14);
+      font-size: 11.5px; color: rgba(242, 239, 230, 0.82);
+    }
+    .hint.hidden { display: none; }
+  </style>
+  <!-- 仅加载特效师模块 + 场景只读表，不依赖主程 main.js / hud.js -->
+  <script defer src="../js/scenes.js"></script>
+  <script defer src="../js/grading.js"></script>
+  <script defer src="../js/weather.js"></script>
+  <script defer src="../js/audio.js"></script>
+</head>
+<body>
+  <canvas id="stage"></canvas>
+
+  <aside class="panel" id="panel">
+    <div class="head">
+      <div class="title">天气特效测试台</div>
+      <div class="badge" id="fpsBadge">60 FPS</div>
+    </div>
+
+    <div class="group">
+      <div class="label"><span>场景（1–6）</span><span id="sceneTag">meadow</span></div>
+      <div class="btns" id="sceneBtns"></div>
+    </div>
+
+    <div class="group">
+      <div class="label">
+        <span>天气（R）</span>
+        <label class="chk"><input type="checkbox" id="chkImm"> 立即切换</label>
+      </div>
+      <div class="btns" id="weatherBtns"></div>
+    </div>
+
+    <div class="group">
+      <div class="label"><span>时段（T）</span><span id="timeTag">day</span></div>
+      <div class="btns c4" id="timeBtns"></div>
+    </div>
+
+    <div class="group">
+      <div class="label"><span>季节粒子（落樱色板）</span><span id="seasonTag">dandelion</span></div>
+      <div class="btns" id="seasonBtns"></div>
+    </div>
+
+    <div class="group">
+      <div class="label"><span>画质档位（粒子上限）</span><span id="capTag">1400</span></div>
+      <div class="btns" id="qualBtns"></div>
+    </div>
+
+    <div class="group">
+      <div class="label"><span>镜头平移 camX（A/D 或自动摇移）</span><span id="camTag">0.00</span></div>
+      <input type="range" id="camSlider" min="-1" max="1" step="0.01" value="0">
+      <div class="row" style="margin-top:6px;">
+        <label class="chk"><input type="checkbox" id="chkAutoPan" checked> 自动视差摇移</label>
+        <button id="btnLightning" type="button">触发闪电</button>
+      </div>
+    </div>
+
+    <div class="group">
+      <div class="label"><span>WE 音频能量模拟</span><span id="aeTag">0.00</span></div>
+      <input type="range" id="aeSlider" min="0" max="1" step="0.02" value="0">
+    </div>
+
+    <div class="group">
+      <div class="btns c2">
+        <button id="btnAudio" type="button">环境音：关 (M)</button>
+        <button id="btnThunder" type="button">试听雷声</button>
+      </div>
+    </div>
+
+    <div class="stats" id="statsBox">初始化中...</div>
+  </aside>
+
+  <div class="hint" id="hint">快捷键：1–6 场景 · R 天气 · T 时段 · A/D 视差 · M 环境音 · L 闪电 · H 隐显面板</div>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', function () {
+      'use strict';
+      var HJ = window.HJ || {};
+      var SCENES = HJ.SCENES || [];
+      var WEATHERS = HJ.WEATHERS || ['sunny', 'rain', 'storm', 'snow', 'fog', 'petals'];
+      var W_NAMES = HJ.WEATHER_NAMES || { sunny: '晴', rain: '雨', storm: '雷雨', snow: '雪', fog: '雾', petals: '落樱' };
+      var TIMES = HJ.TIMES || ['dawn', 'day', 'dusk', 'night'];
+      var T_NAMES = HJ.TIME_NAMES || { dawn: '清晨', day: '白昼', dusk: '黄昏', night: '夜晚' };
+      var SEASONS = ['dandelion', 'sakura', 'snow', 'cloud', 'maple', 'lantern'];
+      var S_NAMES = { dandelion: '蒲公英', sakura: '樱粉', snow: '冰晶', cloud: '海羽', maple: '枫红', lantern: '仙光' };
+      var Q_NAMES = ['低(400)', '中(800)', '高(1400)'];
+
+      var qs = new URLSearchParams(location.search);
+      var canvas = document.getElementById('stage');
+      var ctx = canvas.getContext('2d', { alpha: false });
+      var panel = document.getElementById('panel');
+      var hint = document.getElementById('hint');
+      if (qs.get('clean') === '1') {
+        panel.classList.add('hidden');
+        hint.classList.add('hidden');
+      }
+
+      var clamp = function (v, a, b) { return v < a ? a : v > b ? b : v; };
+      var damp = function (a, b, r, dt) { return a + (b - a) * (1 - Math.exp(-r * dt)); };
+
+      var st = {
+        sceneIdx: 0,
+        weather: 'sunny',
+        time: 'day',
+        season: 'dandelion',
+        quality: 2,
+        camX: 0,
+        zoom: 0.15,
+        autoPan: qs.get('autopan') !== '0',
+        audioEnergy: 0,
+        sound: false,
+        t: 0,
+        frames: 0,
+        fps: 60
+      };
+
+      // 解析 URL 调试参数：?scene=lake&weather=snow&time=night&quality=2&clean=1&imm=1
+      if (qs.get('scene')) {
+        var found = HJ.getScene ? HJ.getScene(qs.get('scene')) : null;
+        if (found) { st.sceneIdx = found.index; st.season = found.season; }
+      }
+      if (WEATHERS.indexOf(qs.get('weather')) >= 0) st.weather = qs.get('weather');
+      if (TIMES.indexOf(qs.get('time')) >= 0) st.time = qs.get('time');
+      if (SEASONS.indexOf(qs.get('season')) >= 0) st.season = qs.get('season');
+      if (/^[012]$/.test(qs.get('quality') || '')) st.quality = +qs.get('quality');
+
+      // 底图加载（相对路径 ../assets/bg/...，缺图自动走渐变兜底）
+      var bgCache = {};
+      function loadBg(sc) {
+        if (!sc) return null;
+        var entry = bgCache[sc.id];
+        if (entry) return entry;
+        entry = bgCache[sc.id] = { img: null, ok: false, done: false };
+        var img = new Image();
+        img.onload = function () { entry.img = img; entry.ok = true; entry.done = true; };
+        img.onerror = function () { entry.done = true; };
+        img.src = '../' + sc.bg;
+        return entry;
+      }
+
+      var W = window.innerWidth, H = window.innerHeight, DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+      var weatherMod = HJ.createWeather({ width: W, height: H, dpr: DPR, quality: st.quality });
+      var audioMod = HJ.createAudio({ enabled: false, scene: SCENES[st.sceneIdx].id, weather: st.weather, time: st.time });
+
+      // 闪电视觉联动雷声（若音频已开启）
+      weatherMod.onLightning(function () {
+        if (st.sound) setTimeout(function () { audioMod.triggerThunder(); }, 280);
+      });
+
+      var G = { b: 1, c: 1, s: 1, h: 0 };
+      var timeW = { dawn: 0, day: 0, dusk: 0, night: 0 };
+      timeW[st.time] = 1;
+
+      function snapGrade() {
+        var sc = SCENES[st.sceneIdx];
+        var p = HJ.grading.getParams(sc.id, st.time, st.weather);
+        G.b = p.b; G.c = p.c; G.s = p.s; G.h = p.h;
+        TIMES.forEach(function (tn) { timeW[tn] = tn === st.time ? 1 : 0; });
+      }
+
+      function applyAll(immediate) {
+        var sc = SCENES[st.sceneIdx];
+        loadBg(sc);
+        weatherMod.setSeason(st.season);
+        weatherMod.setWeather(st.weather, { immediate: !!immediate });
+        weatherMod.setTime(st.time, { immediate: !!immediate });
+        weatherMod.setQuality(st.quality);
+        audioMod.setScene(sc.id);
+        audioMod.setWeather(st.weather);
+        audioMod.setTime(st.time);
+        if (immediate) snapGrade();
+        syncUI();
+      }
+
+      function resize() {
+        W = Math.max(1, window.innerWidth);
+        H = Math.max(1, window.innerHeight);
+        DPR = Math.min(window.devicePixelRatio || 1, st.quality === 0 ? 1 : 1.5);
+        canvas.width = Math.round(W * DPR);
+        canvas.height = Math.round(H * DPR);
+        canvas.style.width = W + 'px';
+        canvas.style.height = H + 'px';
+        weatherMod.resize(W, H, DPR);
+      }
+
+      // 构建按钮组
+      function makeButtons(elId, list, labelFn, onClick) {
+        var el = document.getElementById(elId);
+        list.forEach(function (item, idx) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = labelFn(item, idx);
+          b.dataset.val = typeof item === 'object' ? item.id : String(item);
+          b.addEventListener('click', function () {
+            audioMod.unlock();
+            onClick(item, idx);
+          });
+          el.appendChild(b);
+        });
+      }
+
+      var chkImm = document.getElementById('chkImm');
+      chkImm.checked = qs.get('imm') === '1';
+      var chkAutoPan = document.getElementById('chkAutoPan');
+      chkAutoPan.checked = st.autoPan;
+      var camSlider = document.getElementById('camSlider');
+      var aeSlider = document.getElementById('aeSlider');
+      var btnAudio = document.getElementById('btnAudio');
+
+      makeButtons('sceneBtns', SCENES, function (s) { return s.name; }, function (s, i) {
+        st.sceneIdx = i;
+        st.season = s.season;
+        applyAll(chkImm.checked);
+      });
+      makeButtons('weatherBtns', WEATHERS, function (w) { return W_NAMES[w]; }, function (w) {
+        st.weather = w;
+        applyAll(chkImm.checked);
+      });
+      makeButtons('timeBtns', TIMES, function (tn) { return T_NAMES[tn]; }, function (tn) {
+        st.time = tn;
+        applyAll(chkImm.checked);
+      });
+      makeButtons('seasonBtns', SEASONS, function (sn) { return S_NAMES[sn]; }, function (sn) {
+        st.season = sn;
+        applyAll(chkImm.checked);
+      });
+      makeButtons('qualBtns', [0, 1, 2], function (q) { return Q_NAMES[q]; }, function (q) {
+        st.quality = q;
+        resize();
+        applyAll(false);
+      });
+
+      camSlider.addEventListener('input', function () {
+        st.autoPan = false;
+        chkAutoPan.checked = false;
+        st.camX = parseFloat(camSlider.value);
+      });
+      chkAutoPan.addEventListener('change', function () { st.autoPan = chkAutoPan.checked; });
+      aeSlider.addEventListener('input', function () {
+        st.audioEnergy = parseFloat(aeSlider.value);
+        document.getElementById('aeTag').textContent = st.audioEnergy.toFixed(2);
+      });
+      document.getElementById('btnLightning').addEventListener('click', function () {
+        audioMod.unlock();
+        weatherMod.triggerLightning();
+      });
+      function toggleSound() {
+        st.sound = !st.sound;
+        audioMod.unlock();
+        audioMod.setEnabled(st.sound);
+        syncUI();
+      }
+      btnAudio.addEventListener('click', toggleSound);
+      document.getElementById('btnThunder').addEventListener('click', function () {
+        audioMod.unlock();
+        if (!st.sound) { st.sound = true; audioMod.setEnabled(true); syncUI(); }
+        audioMod.triggerThunder();
+      });
+
+      function markActive(elId, val) {
+        var btns = document.getElementById(elId).querySelectorAll('button');
+        for (var i = 0; i < btns.length; i++) btns[i].classList.toggle('active', btns[i].dataset.val === String(val));
+      }
+      function syncUI() {
+        var sc = SCENES[st.sceneIdx];
+        markActive('sceneBtns', sc.id);
+        markActive('weatherBtns', st.weather);
+        markActive('timeBtns', st.time);
+        markActive('seasonBtns', st.season);
+        markActive('qualBtns', st.quality);
+        document.getElementById('sceneTag').textContent = sc.id;
+        document.getElementById('timeTag').textContent = st.time;
+        document.getElementById('seasonTag').textContent = st.season;
+        document.getElementById('capTag').textContent = [400, 800, 1400][st.quality];
+        btnAudio.textContent = st.sound ? '环境音：开 ♪ (M)' : '环境音：关 (M)';
+        btnAudio.classList.toggle('active', st.sound);
+      }
+
+      // 键盘控制
+      var keys = { a: false, d: false };
+      window.addEventListener('keydown', function (e) {
+        audioMod.unlock();
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') { keys.a = true; st.autoPan = false; chkAutoPan.checked = false; return; }
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') { keys.d = true; st.autoPan = false; chkAutoPan.checked = false; return; }
+        if (e.repeat) return;
+        var m = /^Digit([1-6])$/.exec(e.code);
+        if (m) {
+          var i = +m[1] - 1;
+          st.sceneIdx = i; st.season = SCENES[i].season;
+          applyAll(chkImm.checked); return;
+        }
+        if (e.code === 'KeyR') {
+          var wi = (WEATHERS.indexOf(st.weather) + (e.shiftKey ? -1 : 1) + WEATHERS.length) % WEATHERS.length;
+          st.weather = WEATHERS[wi]; applyAll(chkImm.checked);
+        } else if (e.code === 'KeyT') {
+          var ti = (TIMES.indexOf(st.time) + (e.shiftKey ? -1 : 1) + TIMES.length) % TIMES.length;
+          st.time = TIMES[ti]; applyAll(chkImm.checked);
+        } else if (e.code === 'KeyM') {
+          toggleSound();
+        } else if (e.code === 'KeyL') {
+          weatherMod.triggerLightning();
+        } else if (e.code === 'KeyH') {
+          panel.classList.toggle('hidden');
+        }
+      });
+      window.addEventListener('keyup', function (e) {
+        if (e.code === 'KeyA' || e.code === 'ArrowLeft') keys.a = false;
+        if (e.code === 'KeyD' || e.code === 'ArrowRight') keys.d = false;
+      });
+      window.addEventListener('resize', resize);
+
+      // 主循环
+      var last = 0, fpsAcc = 0, fpsN = 0, statsAcc = 0;
+      var ws = { camX: 0, camY: 0, zoom: 0, audioEnergy: 0, offsetX: 0, offsetY: 0, view: { x: 0, y: 0, w: 0, h: 0 }, scene: null, sceneId: '', season: '', time: '', weather: '', t: 0, W: 0, H: 0, dpr: 1, quality: 2 };
+
+      function computeView(img) {
+        var iw = img ? img.naturalWidth : 2688, ih = img ? img.naturalHeight : 1536;
+        var k = 1.14 + 0.16 * st.zoom;
+        var s = Math.max(W / iw, H / ih) * k;
+        var dw = iw * s, dh = ih * s;
+        var slackX = (dw - W) / 2, slackY = (dh - H) / 2;
+        ws.view.x = (W - dw) / 2 - st.camX * slackX;
+        ws.view.y = (H - dh) / 2 - 0.12 * st.zoom * slackY;
+        ws.view.w = dw; ws.view.h = dh;
+        ws.offsetX = ws.view.x - (W - dw) / 2;
+        ws.offsetY = ws.view.y - (H - dh) / 2;
+      }
+
+      function frame(now) {
+        requestAnimationFrame(frame);
+        if (!last) last = now;
+        var dt = clamp((now - last) / 1000, 0, 0.05);
+        last = now;
+        st.t += dt;
+        st.frames++;
+
+        if (st.autoPan) {
+          st.camX = 0.65 * Math.sin(st.t * 0.22);
+          camSlider.value = st.camX.toFixed(2);
+        } else {
+          var dir = (keys.d ? 1 : 0) - (keys.a ? 1 : 0);
+          if (dir) {
+            st.camX = clamp(st.camX + dir * 0.6 * dt, -1, 1);
+            camSlider.value = st.camX.toFixed(2);
+          }
+        }
+        document.getElementById('camTag').textContent = st.camX.toFixed(2);
+
+        var sc = SCENES[st.sceneIdx];
+        var gp = HJ.grading.getParams(sc.id, st.time, st.weather);
+        G.b = damp(G.b, gp.b, 1.8, dt);
+        G.c = damp(G.c, gp.c, 1.8, dt);
+        G.s = damp(G.s, gp.s, 1.8, dt);
+        G.h = damp(G.h, gp.h, 1.8, dt);
+        TIMES.forEach(function (tn) { timeW[tn] = damp(timeW[tn], tn === st.time ? 1 : 0, 1.8, dt); });
+
+        var bg = loadBg(sc);
+        computeView(bg && bg.ok ? bg.img : null);
+
+        ws.camX = st.camX; ws.camY = 0; ws.zoom = st.zoom; ws.audioEnergy = st.audioEnergy;
+        ws.scene = sc; ws.sceneId = sc.id; ws.season = st.season;
+        ws.time = st.time; ws.weather = st.weather; ws.t = st.t;
+        ws.W = W; ws.H = H; ws.dpr = DPR; ws.quality = st.quality;
+
+        weatherMod.update(dt, ws);
+        audioMod.update(dt);
+
+        // Layer 0：底图 + 调色滤镜
+        ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+        ctx.globalCompositeOperation = 'source-over';
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#0B111E';
+        ctx.fillRect(0, 0, W, H);
+        ctx.filter = HJ.grading.formatFilter(G);
+        if (bg && bg.ok) {
+          ctx.drawImage(bg.img, ws.view.x, ws.view.y, ws.view.w, ws.view.h);
+        } else {
+          var fg = ctx.createLinearGradient(0, 0, 0, H);
+          fg.addColorStop(0, sc.fallback[0]);
+          fg.addColorStop(0.55, sc.fallback[1]);
+          fg.addColorStop(1, sc.fallback[2]);
+          ctx.fillStyle = fg;
+          ctx.fillRect(0, 0, W, H);
+        }
+        ctx.filter = 'none';
+
+        // Layer 1：时段渐变罩层 + 冰湖上空雾
+        TIMES.forEach(function (tn) {
+          var tw = timeW[tn];
+          if (tw < 0.004) return;
+          HJ.grading.applyOverlay(ctx, W, H, HJ.grading.getParams(sc.id, tn, st.weather), tw);
+        });
+
+        // Layer 2–4：天气氛围 + 粒子 + 光晕暗角
+        weatherMod.draw(ctx, ws);
+
+        // 统计刷新
+        fpsAcc += dt; fpsN++; statsAcc += dt;
+        if (fpsAcc >= 0.5) {
+          st.fps = fpsN / fpsAcc;
+          fpsAcc = 0; fpsN = 0;
+          document.getElementById('fpsBadge').textContent = st.fps.toFixed(0) + ' FPS';
+        }
+        if (statsAcc >= 0.2) {
+          statsAcc = 0;
+          var wsStat = weatherMod.stats();
+          var auStat = audioMod.getState();
+          document.getElementById('statsBox').textContent =
+            '活跃粒子: ' + wsStat.active + ' / ' + wsStat.maxCap + ' (固定池: ' + wsStat.pools + ')\n' +
+            '细分: 雨' + wsStat.rain + ' 涟漪' + wsStat.ripples + ' 雪' + wsStat.snow + ' 樱' + wsStat.petals + ' 尘' + wsStat.dust + ' 萤' + wsStat.flies + '\n' +
+            '调色: B=' + G.b.toFixed(2) + ' C=' + G.c.toFixed(2) + ' S=' + G.s.toFixed(2) + ' H=' + G.h.toFixed(0) + '° Vig=' + gp.vignette.toFixed(2) + '\n' +
+            '环境音: ' + (auStat.enabled ? '开' : '关') + ' | ctx=' + auStat.contextState + ' | 活跃源=' + auStat.activeOscillators;
+        }
+      }
+
+      // 自动化验收探针
+      window.__WEATHER_TEST__ = {
+        setCombo: function (sceneId, weatherName, timeName, opts) {
+          opts = opts || {};
+          var sc = HJ.getScene ? HJ.getScene(sceneId) : null;
+          if (sc) { st.sceneIdx = sc.index; st.season = opts.season || sc.season; }
+          if (WEATHERS.indexOf(weatherName) >= 0) st.weather = weatherName;
+          if (TIMES.indexOf(timeName) >= 0) st.time = timeName;
+          if (opts.quality != null) { st.quality = opts.quality; resize(); }
+          if (opts.camX != null) { st.autoPan = false; st.camX = opts.camX; }
+          if (opts.audioEnergy != null) st.audioEnergy = opts.audioEnergy;
+          applyAll(opts.immediate !== false);
+          return this.getInfo();
+        },
+        triggerLightning: function () { weatherMod.triggerLightning(); },
+        toggleAudio: function (on) {
+          audioMod.unlock();
+          st.sound = !!on;
+          audioMod.setEnabled(st.sound);
+          syncUI();
+          return audioMod.getState();
+        },
+        getInfo: function () {
+          var sc = SCENES[st.sceneIdx];
+          var bg = bgCache[sc.id];
+          return {
+            scene: sc.id, weather: st.weather, time: st.time, season: st.season,
+            quality: st.quality, frames: st.frames, fps: +st.fps.toFixed(1),
+            bgLoaded: !!(bg && bg.ok),
+            grading: HJ.grading.getParams(sc.id, st.time, st.weather),
+            weatherStats: weatherMod.stats(),
+            audioState: audioMod.getState()
+          };
+        }
+      };
+
+      resize();
+      applyAll(true);
+      requestAnimationFrame(frame);
+    });
+  </script>
+</body>
+</html>

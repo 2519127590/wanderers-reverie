@@ -1,0 +1,31 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# WebView2 user data & runtime state (local, never commit)
+desktop/.webview-data*/
+desktop/host.log
+desktop/host.pid
+desktop/music_playlist.json
+
+# selftest output / temp
+tools/_selftest/
+desktop/_selftest/
+*.tmp
+*.log
+
+# exported photos / local dev sources
+photos/
+assets/_bg_png_src/
+
+# local agent trace
+.hola/

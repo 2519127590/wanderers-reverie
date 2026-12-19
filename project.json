@@ -1,0 +1,95 @@
+{
+  "title": "幻境行记 · Wanderer's Reverie",
+  "description": "二次元风景互动壁纸：6 处环形相连的幻想大场景（风起草原 / 樱落之里 / 星落冰湖 / 碧海云岛 / 枫火秋谷 / 云上仙岛），6 种程序化天气 × 4 个时段，自动巡游、音频联动光效。浏览器打开可用 WASD 漫游、拍照、收集行记明信片。纯前端零依赖、零联网。",
+  "file": "index.html",
+  "preview": "preview.jpg",
+  "type": "web",
+  "tags": ["Anime", "Landscape", "Fantasy"],
+  "contentrating": "Everyone",
+  "visibility": "private",
+  "version": 1,
+  "general": {
+    "supportsaudioprocessing": true,
+    "properties": {
+      "schemecolor": {
+        "order": 0,
+        "text": "ui_browse_properties_scheme_color",
+        "type": "color",
+        "value": "0.494 0.784 0.471"
+      },
+      "scene": {
+        "order": 1,
+        "text": "场景 Scene",
+        "type": "combo",
+        "value": "follow",
+        "options": [
+          { "label": "跟随本地（上次状态）", "value": "follow" },
+          { "label": "1 · 风起草原", "value": "1" },
+          { "label": "2 · 樱落之里", "value": "2" },
+          { "label": "3 · 星落冰湖", "value": "3" },
+          { "label": "4 · 碧海云岛", "value": "4" },
+          { "label": "5 · 枫火秋谷", "value": "5" },
+          { "label": "6 · 云上仙岛", "value": "6" }
+        ]
+      },
+      "weather": {
+        "order": 2,
+        "text": "天气 Weather",
+        "type": "combo",
+        "value": "follow",
+        "options": [
+          { "label": "跟随本地（上次状态）", "value": "follow" },
+          { "label": "晴", "value": "sunny" },
+          { "label": "雨", "value": "rain" },
+          { "label": "雷雨", "value": "storm" },
+          { "label": "雪", "value": "snow" },
+          { "label": "雾", "value": "fog" },
+          { "label": "落樱", "value": "petals" }
+        ]
+      },
+      "time": {
+        "order": 3,
+        "text": "时段 Time of day",
+        "type": "combo",
+        "value": "follow",
+        "options": [
+          { "label": "跟随本地（上次状态）", "value": "follow" },
+          { "label": "清晨", "value": "dawn" },
+          { "label": "白昼", "value": "day" },
+          { "label": "黄昏", "value": "dusk" },
+          { "label": "夜晚", "value": "night" }
+        ]
+      },
+      "autotour": {
+        "order": 4,
+        "text": "自动巡游（缓慢摇镜 + 定时换天气/时段）",
+        "type": "bool",
+        "value": true
+      },
+      "sound": {
+        "order": 5,
+        "text": "环境音（程序合成，很轻）",
+        "type": "bool",
+        "value": false
+      },
+      "quality": {
+        "order": 6,
+        "text": "画质 Quality",
+        "type": "combo",
+        "value": "auto",
+        "options": [
+          { "label": "自动（掉帧自动降档）", "value": "auto" },
+          { "label": "高清（粒子 1400）", "value": "high" },
+          { "label": "均衡（粒子 800）", "value": "medium" },
+          { "label": "省电（粒子 400）", "value": "low" }
+        ]
+      },
+      "showhud": {
+        "order": 7,
+        "text": "显示场景名与状态 HUD",
+        "type": "bool",
+        "value": true
+      }
+    }
+  }
+}

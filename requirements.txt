@@ -1,0 +1,5 @@
+# Windows 桌面宿主（desktop/host.pyw）运行时依赖
+# Python 3.11+（开发机为 3.14），需先安装 WebView2 Runtime（Win11 一般自带）
+pywebview>=6.2
+pywin32>=312
+Pillow>=10

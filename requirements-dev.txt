@@ -1,0 +1,6 @@
+-r requirements.txt
+
+# 仅开发期重新生成深度图（tools/gen_depth.py）才需要
+numpy
+opencv-python
+onnxruntime

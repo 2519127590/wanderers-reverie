@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>幻境行记 · Wanderer's Reverie</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230B111E'/%3E%3Cpath d='M32 10 L42 32 L32 54 L22 32 Z' fill='none' stroke='%23E6C98B' stroke-width='2.5'/%3E%3Cpath d='M32 21 L38 32 L32 43 L26 32 Z' fill='%23E6C98B'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <!-- 经典脚本 + window.HJ 命名空间（任务书 §5）：支持 file:// 双击直开 / Wallpaper Engine -->
+  <script defer src="js/vendor/three.min.js"></script>
+  <script defer src="js/scene3d.js"></script>
+  <script defer src="js/scenes.js"></script>
+  <script defer src="js/grading.js"></script>
+  <script defer src="js/weather.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/music.js"></script>
+  <script defer src="js/hud.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/fx-fallback.js"></script>
+  <script defer src="js/main.js"></script>
+</head>
+<body>
+  <canvas id="stage3d" aria-hidden="true"></canvas>
+  <canvas id="stage" aria-label="幻境行记 风景画布"></canvas>
+  <div id="lookBadge" class="look-badge" aria-live="polite"></div>
+  <input id="musicFileInput" type="file" accept="audio/*,.mp3,.wav,.ogg,.flac,.m4a,.aac,.opus,.wma" multiple hidden>
+
+  <div id="flash" class="flash" aria-hidden="true">
+    <div class="shutter-frame"><i></i><i></i><i></i><i></i></div>
+  </div>
+
+  <!-- 边缘推镜切景充能提示（R3 / R16） -->
+  <div id="edgeLeft" class="edge-hint left" aria-hidden="true">
+    <div class="eh-track"><div class="eh-fill" id="edgeLeftFill"></div></div>
+    <div class="eh-label"><span class="eh-arrow">‹</span><span id="edgeLeftName"></span></div>
+  </div>
+  <div id="edgeRight" class="edge-hint right" aria-hidden="true">
+    <div class="eh-label"><span id="edgeRightName"></span><span class="eh-arrow">›</span></div>
+    <div class="eh-track"><div class="eh-fill" id="edgeRightFill"></div></div>
+  </div>
+
+  <!-- 常驻极简 HUD（R7 / R16） -->
+  <div id="hud" class="hud">
+    <div class="hud-shade"></div>
+    <div class="hud-scene">
+      <i class="accent-bar"></i>
+      <div class="hud-name" id="hudName">风起草原</div>
+      <div class="hud-en" id="hudEn">Windward Meadow</div>
+      <div class="hud-poem" id="hudPoem"></div>
+      <div class="hud-compass" id="hudCompass" aria-hidden="true">
+        <span class="hc-edge" id="hcLeft"></span>
+        <span class="hc-track">
+          <span class="hc-spot" id="hcSpot"></span>
+          <span class="hc-pin" id="hcPin"></span>
+        </span>
+        <span class="hc-edge" id="hcRight"></span>
+      </div>
+    </div>
+    <div class="hud-status" id="hudStatus">晴 · 白昼 · 行记 0/6</div>
+    <div class="hud-guide" id="hudGuide"></div>
+    <div class="hud-keys" id="hudKeys">
+      <span class="hk" data-action="move"><kbd data-key="KeyW">W</kbd><kbd data-key="KeyA">A</kbd><kbd data-key="KeyS">S</kbd><kbd data-key="KeyD">D</kbd> 漫游</span>
+      <span class="hk-sep">·</span>
+      <span class="hk" data-action="look" id="hkLook"><kbd data-key="KeyV">V</kbd> 视角</span>
+      <span class="hk-sep">·</span>
+      <span class="hk" data-action="nextScene"><kbd data-key="KeyQ">Q</kbd>/<kbd data-key="KeyE">E</kbd> 换景</span>
+      <span class="hk-sep">·</span>
+      <span class="hk" data-action="weather"><kbd data-key="KeyR">R</kbd> 天气</span>
+      <span class="hk-sep">·</span>
+      <span class="hk" data-action="time"><kbd data-key="KeyT">T</kbd> 时段</span>
+      <span class="hk-sep">·</span>
+      <span class="hk" data-action="musicToggle"><kbd data-key="KeyO">O</kbd>/<kbd data-key="KeyN">N</kbd> 音乐</span>
+      <span class="hk-sep">·</span>
+      <span class="hk" data-action="photo"><kbd data-key="KeyP">P</kbd> 拍照</span>
+      <span class="hk-sep">·</span>
+      <span class="hk" data-action="sound"><kbd data-key="KeyM">M</kbd> 环境音</span>
+      <span class="hk-sep">·</span>
+      <span class="hk hk-guide" data-action="help"><kbd data-key="KeyH">H</kbd> 指南</span>
+    </div>
+  </div>
+
+  <!-- 切景标题卡（R3） -->
+  <div id="titlecard" class="titlecard" aria-live="polite">
+    <div class="tc-line"><i></i></div>
+    <div class="tc-name" id="tcName"></div>
+    <div class="tc-en" id="tcEn"></div>
+    <div class="tc-poem" id="tcPoem"></div>
+  </div>
+
+  <!-- 六景已全 -->
+  <div id="complete" class="complete">
+    <div class="tc-line"><i></i></div>
+    <div class="cp-main">六景已全</div>
+    <div class="cp-sub">风樱星海，秋枫仙岚，尽入此间行记。</div>
+  </div>
+
+  <!-- 行记明信片（R9） -->
+  <div id="postcard" class="postcard">
+    <div class="pc-inner">
+      <div class="pc-top"><span id="pcSpot">行记收录</span><span class="pc-stamp" id="pcStamp">01 / 06</span></div>
+      <div class="pc-name" id="pcName"></div>
+      <div class="pc-en" id="pcEn"></div>
+      <div class="pc-poem" id="pcPoem"></div>
+      <div class="pc-count" id="pcCount"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" aria-live="polite"></div>
+
+  <!-- 帮助面板（R7 / R16，H 开关 / Esc 关闭），内容由 hud.js 生成 -->
+  <div id="help" class="help" aria-hidden="true">
+    <div class="help-panel" role="dialog" aria-label="漫游指南">
+      <div class="help-head">
+        <div>
+          <div class="help-title-row">
+            <div class="help-title">幻境行记 · 漫游指南</div>
+            <span class="help-badge" id="helpModeBadge">浏览器预览</span>
+          </div>
+          <div class="help-sub" id="helpSub">一场只属于风景的静谧漫游——桌面模式用键盘操控，浏览器模式可直接点击 HUD 与六景列表。</div>
+        </div>
+        <button class="help-close" id="helpClose" type="button" title="关闭（ESC）">×<small>ESC</small></button>
+      </div>
+      <div class="help-summary" id="helpSummary">
+        <span class="hs-now" id="helpNow">当前：风起草原 · 晴 · 白昼</span>
+        <span class="hs-prog" id="helpProgress">行记 0/6</span>
+      </div>
+      <div class="help-quick" id="helpQuick">
+        <span class="hq-item"><b>2.5D 视角</b> 桌面 Tab · 浏览器 V · B 抖动</span>
+        <span class="hq-item"><b>漫游切景</b> WASD 走动 · Q E / 1–6</span>
+        <span class="hq-item"><b>天时氛围</b> R 天气 · T 时段 · Space 巡游</span>
+        <span class="hq-item"><b>音乐拍照</b> O 选歌 · N 播放 · P 存图 · M 音</span>
+      </div>
+      <div class="help-music" id="helpMusic"></div>
+      <div class="help-body">
+        <div class="help-col"><div class="help-h">按键一览</div><table class="help-keys" id="helpKeys"></table></div>
+        <div class="help-col"><div class="help-h">六景行记 <small id="helpSceneHint">点击可传送</small></div><ul class="help-scenes" id="helpScenes"></ul></div>
+      </div>
+      <div class="help-foot" id="helpFoot">桌面模式全键盘操控（无需切出浏览器窗口），浏览器模式可点击 HUD / 六景列表 · 在每景观景点驻足片刻可收录行记明信片 · 无操作 45 秒后自动巡游。</div>
+    </div>
+  </div>
+
+  <!-- 首次启动画面（R14） -->
+  <div id="intro" class="intro">
+    <div class="intro-group">
+      <div class="intro-orn"><i></i></div>
+      <div class="intro-title">幻境行记</div>
+      <div class="intro-en">WANDERER'S REVERIE</div>
+      <div class="intro-sub">行至风起云深处，揽尽四时山海光</div>
+    </div>
+    <div class="intro-hint">按 H 查看全部交互 · 桌面 Tab / 浏览器点画转视角 · WASD 漫游 · O 选音乐</div>
+  </div>
+
+  <noscript><div class="noscript">请启用 JavaScript 以运行《幻境行记》。</div></noscript>
+</body>
+</html>
